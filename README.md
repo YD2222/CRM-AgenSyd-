@@ -94,7 +94,9 @@ agensyd-radar/
 ├── server.py          # FastAPI + WebSocket + boucle radar
 ├── collectors.py      # Collecteurs INSEE / BODACC / data.gouv
 ├── website_checker.py # Détection de site web
-├── db.py              # Persistance SQLite + pipeline CRM
+├── db.py              # Persistance SQLAlchemy (SQLite/Postgres) + CRM
+├── auth.py            # Hachage scrypt + sessions signées
+├── manage_users.py    # Gestion des comptes équipe
 ├── config.py          # Configuration (lit .env)
 ├── index.html         # Interface
 └── requirements.txt
@@ -109,9 +111,14 @@ agensyd-radar/
 .venv/bin/python manage_users.py remove <login>
 ```
 
-Les mots de passe sont hachés en scrypt dans `users.json` (non commité). La
-session tient dans un cookie signé HMAC plutôt qu'un en-tête `Authorization` :
-c'est le seul moyen d'authentifier le handshake WebSocket depuis un navigateur.
+Les comptes vivent **en base** (table `users`), pas dans un fichier : le disque
+d'un conteneur Railway est éphémère, un fichier y serait perdu à chaque
+redéploiement. Les mots de passe sont hachés en scrypt.
+
+La session tient dans un cookie signé HMAC plutôt qu'un en-tête
+`Authorization` : c'est le seul moyen d'authentifier le handshake WebSocket
+depuis un navigateur. Supprimer un compte lui coupe l'accès immédiatement,
+même si son jeton n'a pas expiré.
 
 ## Déploiement Railway
 
@@ -134,11 +141,14 @@ c'est `DATABASE_URL` qui décide.
    DATABASE_URL="postgresql://..." .venv/bin/python migrate_to_postgres.py
    ```
 
-4. Crée les comptes sur le serveur — `users.json` n'est pas commité :
+4. Crée les comptes directement dans Postgres :
 
    ```bash
-   railway run .venv/bin/python manage_users.py add <login>
+   railway run python manage_users.py add <login>
    ```
+
+   Sans cette étape, la base de prod n'a aucun compte et personne ne peut se
+   connecter.
 
 ⚠️ Sans `SECRET_KEY` fixe, une clé aléatoire est tirée à chaque démarrage et
 toute l'équipe est déconnectée à chaque redéploiement.

@@ -1,5 +1,4 @@
 .env
-users.json
 IDENTIFIANTS_A_SUPPRIMER.txt
 *.db
 *.db-journal

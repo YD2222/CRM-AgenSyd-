@@ -65,6 +65,15 @@ COLUMNS = (
     "site_url", "site_confidence", "time",
 )
 
+# Les comptes vivent en base, pas dans un fichier : le disque d'un conteneur
+# Railway est éphémère, un users.json y serait perdu à chaque redéploiement.
+users = Table(
+    "users", metadata,
+    Column("login", String(64), primary_key=True),
+    Column("password_hash", String(200), nullable=False),
+    Column("created_at", String(40)),
+)
+
 _engine = None
 _session = None
 
@@ -105,6 +114,49 @@ async def init():
 async def close():
     if _engine is not None:
         await _engine.dispose()
+
+
+# ══════════════════════════════════════════
+# COMPTES
+# ══════════════════════════════════════════
+
+async def get_user_hash(login: str) -> str | None:
+    async with _session() as session:
+        return (await session.execute(
+            select(users.c.password_hash).where(users.c.login == login)
+        )).scalar_one_or_none()
+
+
+async def list_users() -> list[str]:
+    async with _session() as session:
+        return [r[0] for r in (await session.execute(
+            select(users.c.login).order_by(users.c.login)
+        )).all()]
+
+
+async def upsert_user(login: str, password_hash: str):
+    insert = pg_insert if est_postgres() else sqlite_insert
+    async with _session() as session:
+        await session.execute(
+            insert(users)
+            .values(login=login, password_hash=password_hash,
+                    created_at=datetime.now().isoformat())
+            .on_conflict_do_update(
+                index_elements=["login"],
+                set_={"password_hash": password_hash},
+            )
+        )
+        await session.commit()
+
+
+async def delete_user(login: str) -> bool:
+    from sqlalchemy import delete as sql_delete
+    async with _session() as session:
+        resultat = await session.execute(
+            sql_delete(users).where(users.c.login == login)
+        )
+        await session.commit()
+        return bool(resultat.rowcount)
 
 
 def _lead_key(lead: dict) -> str:

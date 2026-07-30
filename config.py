@@ -64,7 +64,6 @@ if not SECRET_KEY:
     print("[CONFIG] ⚠️  SECRET_KEY absente — clé éphémère générée. "
           "Les sessions seront perdues au redémarrage.")
 
-USERS_FILE = os.getenv("USERS_FILE", "users.json")
 SESSION_MAX_AGE = int(os.getenv("SESSION_MAX_AGE", str(30 * 24 * 3600)))  # 30 j
 
 # ── DÉTECTION DE SITE WEB ──

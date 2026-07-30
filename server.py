@@ -70,9 +70,9 @@ if origines:
 COOKIE = "radar_session"
 
 
-def utilisateur_courant(session: str | None = Cookie(default=None, alias=COOKIE)) -> str:
+async def utilisateur_courant(session: str | None = Cookie(default=None, alias=COOKIE)) -> str:
     """Dépendance FastAPI : refuse la requête si la session est absente/invalide."""
-    login = auth.verify_token(session)
+    login = await auth.verify_token(session)
     if login is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Authentification requise")
     return login
@@ -85,7 +85,7 @@ class Identifiants(BaseModel):
 
 @app.post("/api/login")
 async def login(ids: Identifiants, response: Response):
-    if not auth.authenticate(ids.login, ids.password):
+    if not await auth.authenticate(ids.login, ids.password):
         # Message volontairement vague : ne pas révéler quels logins existent.
         raise HTTPException(401, "Identifiant ou mot de passe incorrect.")
 
@@ -125,7 +125,7 @@ async def websocket_endpoint(websocket: WebSocket):
     # Le cookie de session est envoyé automatiquement lors du handshake :
     # c'est ce qui permet d'authentifier le flux temps réel, là où un en-tête
     # Authorization serait impossible depuis l'API WebSocket du navigateur.
-    login = auth.verify_token(websocket.cookies.get(COOKIE))
+    login = await auth.verify_token(websocket.cookies.get(COOKIE))
     if login is None:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
@@ -310,7 +310,7 @@ async def page_login():
 
 @app.get("/")
 async def root(session: str | None = Cookie(default=None, alias=COOKIE)):
-    if auth.verify_token(session) is None:
+    if await auth.verify_token(session) is None:
         return RedirectResponse("/login", status_code=302)
     return FileResponse("index.html")
 

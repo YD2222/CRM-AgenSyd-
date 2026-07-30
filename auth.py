@@ -16,12 +16,11 @@ import base64
 import hashlib
 import hmac
 import json
-import os
 import secrets
 import time
-from pathlib import Path
 
-from config import SECRET_KEY, USERS_FILE, SESSION_MAX_AGE
+import db
+from config import SECRET_KEY, SESSION_MAX_AGE
 
 # Paramètres scrypt — coût volontairement élevé, on authentifie 4 personnes.
 _SCRYPT_N = 2 ** 14
@@ -59,28 +58,8 @@ def verify_password(password: str, stocke: str) -> bool:
 # UTILISATEURS
 # ══════════════════════════════════════════
 
-def load_users() -> dict[str, str]:
-    """Charge {login: empreinte}. Fichier absent = aucun accès possible."""
-    chemin = Path(USERS_FILE)
-    if not chemin.exists():
-        return {}
-    try:
-        return json.loads(chemin.read_text(encoding="utf-8"))
-    except (ValueError, OSError) as e:
-        print(f"[AUTH] {USERS_FILE} illisible : {e}")
-        return {}
-
-
-def save_users(users: dict[str, str]):
-    chemin = Path(USERS_FILE)
-    chemin.write_text(json.dumps(users, indent=2), encoding="utf-8")
-    # Lisible uniquement par le propriétaire : le fichier contient des empreintes.
-    os.chmod(chemin, 0o600)
-
-
-def authenticate(login: str, password: str) -> bool:
-    users = load_users()
-    empreinte = users.get(login)
+async def authenticate(login: str, password: str) -> bool:
+    empreinte = await db.get_user_hash(login)
     if empreinte is None:
         # On hache quand même : sinon le temps de réponse révélerait
         # quels logins existent.
@@ -105,7 +84,7 @@ def create_token(login: str) -> str:
     return f"{charge_b64}.{_sign(charge)}"
 
 
-def verify_token(token: str | None) -> str | None:
+async def verify_token(token: str | None) -> str | None:
     """Renvoie le login si le jeton est valide et non expiré, sinon None."""
     if not token or "." not in token:
         return None
@@ -128,4 +107,5 @@ def verify_token(token: str | None) -> str | None:
         return None
 
     # Un compte supprimé doit perdre l'accès même si son jeton est encore signé.
-    return donnees["u"] if donnees.get("u") in load_users() else None
+    login = donnees.get("u")
+    return login if login and await db.get_user_hash(login) else None
