@@ -1,0 +1,116 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgenSyd Radar — Connexion</title>
+<style>
+  :root {
+    --bg: #0f0f13; --surface: #16161d; --surface2: #1e1e28;
+    --border: #2a2a38; --violet: #7c3aed; --blue: #2563eb;
+    --red: #ef4444; --white: #f8fafc; --grey: #64748b; --text: #e2e8f0;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--text); min-height: 100vh;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 36px 32px; width: 100%; max-width: 380px;
+  }
+  .logo {
+    display: flex; align-items: center; gap: 10px; justify-content: center;
+    margin-bottom: 6px; font-size: 20px; font-weight: 700; color: var(--white);
+  }
+  .logo-mark {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: linear-gradient(135deg, var(--violet), var(--blue));
+    display: grid; place-items: center; font-size: 17px;
+  }
+  .accent { color: #a78bfa; }
+  .sub { text-align: center; color: var(--grey); font-size: 12px; margin-bottom: 26px; }
+  label {
+    display: block; font-size: 10px; text-transform: uppercase;
+    letter-spacing: .6px; color: var(--grey); margin-bottom: 5px;
+  }
+  input {
+    width: 100%; padding: 11px 13px; border-radius: 8px; font-size: 14px;
+    border: 1px solid var(--border); background: var(--surface2);
+    color: var(--text); font-family: inherit; margin-bottom: 16px;
+  }
+  input:focus { outline: none; border-color: var(--violet); }
+  button {
+    width: 100%; padding: 12px; border: none; border-radius: 8px;
+    background: linear-gradient(135deg, var(--violet), var(--blue));
+    color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;
+    font-family: inherit;
+  }
+  button:hover { opacity: .9; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .erreur {
+    background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.3);
+    color: #f87171; padding: 9px 12px; border-radius: 8px;
+    font-size: 12px; margin-bottom: 16px; display: none;
+  }
+</style>
+
+<div class="card">
+  <div class="logo">
+    <div class="logo-mark">⚡</div>
+    <span>agen<span class="accent">syd</span></span>
+  </div>
+  <div class="sub">Radar Leads — accès équipe</div>
+
+  <div class="erreur" id="erreur"></div>
+
+  <form id="form">
+    <label for="login">Identifiant</label>
+    <input type="text" id="login" name="login" autocomplete="username" autofocus required>
+
+    <label for="password">Mot de passe</label>
+    <input type="password" id="password" name="password" autocomplete="current-password" required>
+
+    <button type="submit" id="submit">Se connecter</button>
+  </form>
+</div>
+
+<script>
+const form = document.getElementById('form');
+const erreur = document.getElementById('erreur');
+const submit = document.getElementById('submit');
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  erreur.style.display = 'none';
+  submit.disabled = true;
+  submit.textContent = 'Connexion…';
+
+  try {
+    const r = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        login: document.getElementById('login').value,
+        password: document.getElementById('password').value,
+      }),
+    });
+
+    if (r.ok) {
+      // Redirection vers la page demandée avant la connexion, si elle existe.
+      const suite = new URLSearchParams(location.search).get('next');
+      location.href = suite && suite.startsWith('/') ? suite : '/';
+      return;
+    }
+
+    const data = await r.json().catch(() => ({}));
+    erreur.textContent = data.detail || 'Identifiant ou mot de passe incorrect.';
+    erreur.style.display = 'block';
+  } catch (err) {
+    erreur.textContent = 'Serveur injoignable.';
+    erreur.style.display = 'block';
+  }
+
+  submit.disabled = false;
+  submit.textContent = 'Se connecter';
+  document.getElementById('password').value = '';
+});
+</script>

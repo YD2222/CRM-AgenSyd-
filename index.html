@@ -519,6 +519,53 @@
 
   .btn-sm:hover { opacity: 0.8; }
 
+  .user-badge { font-size: 12px; color: var(--grey-light); margin-left: 12px; }
+  .btn-logout {
+    margin-left: 10px; padding: 6px 12px; border-radius: 7px;
+    border: 1px solid var(--border); background: var(--surface2);
+    color: var(--grey-light); font-size: 11px; font-weight: 600;
+    cursor: pointer; font-family: inherit;
+  }
+  .btn-logout:hover { border-color: var(--red); color: #f87171; }
+
+  /* ── Pipeline CRM ── */
+  .statut-row { display: flex; gap: 4px; flex-wrap: wrap; margin: 10px 0 8px; }
+  .statut-btn {
+    flex: 1; min-width: 62px; padding: 6px 4px; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--surface2);
+    color: var(--grey-light); font-size: 10px; font-weight: 600;
+    cursor: pointer; transition: all .15s; text-align: center;
+  }
+  .statut-btn:hover { border-color: var(--violet); color: var(--white); }
+  .statut-btn.on { color: #fff; border-color: transparent; }
+  .statut-btn.on[data-s="nouveau"]  { background: var(--blue); }
+  .statut-btn.on[data-s="contacte"] { background: var(--orange); }
+  .statut-btn.on[data-s="rdv"]      { background: var(--violet); }
+  .statut-btn.on[data-s="client"]   { background: var(--green); }
+  .statut-btn.on[data-s="perdu"]    { background: var(--red); }
+
+  .crm-label {
+    font-size: 10px; text-transform: uppercase; letter-spacing: .5px;
+    color: var(--grey); margin: 10px 0 4px;
+  }
+  .crm-input, .crm-notes {
+    width: 100%; padding: 7px 9px; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--surface2);
+    color: var(--text); font-size: 12px; font-family: inherit;
+  }
+  .crm-notes { min-height: 62px; resize: vertical; }
+  .crm-input:focus, .crm-notes:focus { outline: none; border-color: var(--violet); }
+
+  .statut-pill {
+    display: inline-block; padding: 2px 7px; border-radius: 20px;
+    font-size: 10px; font-weight: 600; white-space: nowrap;
+  }
+  .pill-nouveau  { background: rgba(37,99,235,.15);  color: #60a5fa; }
+  .pill-contacte { background: rgba(245,158,11,.15); color: #fbbf24; }
+  .pill-rdv      { background: rgba(124,58,237,.15); color: #a78bfa; }
+  .pill-client   { background: rgba(16,185,129,.15); color: #34d399; }
+  .pill-perdu    { background: rgba(239,68,68,.15);  color: #f87171; }
+
   /* ── FLUX TEMPS RÉEL ── */
   .realtime-feed {
     background: var(--surface2);
@@ -663,6 +710,8 @@
       <div class="live-dot"></div>
       En direct
     </div>
+    <span class="user-badge" id="user-badge"></span>
+    <button class="btn-logout" onclick="logout()">Déconnexion</button>
   </div>
 </nav>
 
@@ -708,16 +757,6 @@
         <div class="source-count" id="count-bodacc">0</div>
       </div>
 
-      <div class="source-item" onclick="filterSource('inpi')">
-        <div class="source-left">
-          <div class="source-dot" style="background:#7c3aed"></div>
-          <div>
-            <div class="source-name">INPI — data.inpi.fr</div>
-            <div class="source-sub">Propriété industrielle</div>
-          </div>
-        </div>
-        <div class="source-count" id="count-inpi">0</div>
-      </div>
 
       <div class="source-item" onclick="filterSource('gouv')">
         <div class="source-left">
@@ -761,6 +800,18 @@
           <option value="occitanie">Occitanie</option>
           <option value="bretagne">Bretagne</option>
           <option value="nouvelle-aquitaine">Nouvelle-Aquitaine</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label>Statut commercial</label>
+        <select class="filter-select" id="filter-statut" onchange="applyFilters()">
+          <option value="">Tous les statuts</option>
+          <option value="nouveau">Nouveau</option>
+          <option value="contacte">Contacté</option>
+          <option value="rdv">RDV</option>
+          <option value="client">Client</option>
+          <option value="perdu">Perdu</option>
         </select>
       </div>
 
@@ -842,6 +893,7 @@
           <th>NAF / Secteur</th>
           <th>Site web</th>
           <th>Source</th>
+          <th>Statut</th>
           <th>Reçu</th>
           <th>Action</th>
         </tr>
@@ -922,21 +974,14 @@ const SECTEURS = {
   '93.13Z': { label: 'Salle de sport', icon: '💪' },
 };
 
-const SOURCES = ['insee', 'bodacc', 'inpi', 'gouv'];
-const SOURCE_LABELS = { insee: 'INSEE', bodacc: 'BODACC', inpi: 'INPI', gouv: 'data.gouv' };
+const SOURCES = ['insee', 'bodacc', 'gouv'];
+const SOURCE_LABELS = { insee: 'INSEE', bodacc: 'BODACC', gouv: 'data.gouv' };
 
-const VILLES = ['Paris', 'Lyon', 'Marseille', 'Toulouse', 'Nice', 'Nantes', 'Bordeaux',
-  'Strasbourg', 'Lille', 'Rennes', 'Grenoble', 'Montpellier', 'Tours', 'Dijon',
-  'Angers', 'Brest', 'Perpignan', 'Reims', 'Metz', 'Amiens'];
-
-const NOMS = [
-  'Le Bistrot du Coin', 'Hôtel Beau Rivage', 'Spa Lumière', 'Coiffure Élégance',
-  'La Bonne Baguette', 'Restaurant Les Saveurs', 'Institut Bien-être', 'Bar Le Central',
-  'Fleurs & Merveilles', 'Sport & Forme', 'Pizza Napoli', 'Café de la Place',
-  'Hôtel du Commerce', 'Salon Beauté Plus', 'Brasserie du Port',
-  'La Brioche Dorée', 'Coiffeur Tendance', 'Resto du Marché',
-  'Spa Sérénité', 'Auberge du Moulin'
-];
+const STATUTS = ['nouveau', 'contacte', 'rdv', 'client', 'perdu'];
+const STATUT_LABELS = {
+  nouveau: 'Nouveau', contacte: 'Contacté', rdv: 'RDV',
+  client: 'Client', perdu: 'Perdu',
+};
 
 let leads = [];
 let filteredLeads = [];
@@ -944,37 +989,6 @@ let currentFilter = { source: 'all', sector: '', region: '', nosite: true, new: 
 let feedCount = 0;
 let hourlyData = new Array(12).fill(0);
 let selectedLead = null;
-
-// ═══════════════════════════════════════
-// SIMULATION TEMPS RÉEL (démo)
-// ═══════════════════════════════════════
-
-function generateLead() {
-  const nafKeys = Object.keys(SECTEURS);
-  const naf = nafKeys[Math.floor(Math.random() * nafKeys.length)];
-  const secteur = SECTEURS[naf];
-  const source = SOURCES[Math.floor(Math.random() * SOURCES.length)];
-  const ville = VILLES[Math.floor(Math.random() * VILLES.length)];
-  const nom = NOMS[Math.floor(Math.random() * NOMS.length)];
-  const hasSite = Math.random() < 0.25; // 75% sans site
-
-  return {
-    id: Date.now() + Math.random(),
-    nom: nom,
-    ville: ville,
-    naf: naf,
-    secteur: secteur.label,
-    icon: secteur.icon,
-    hasSite: hasSite,
-    siteStatus: hasSite ? 'has-site' : (Math.random() < 0.1 ? 'checking' : 'no-site'),
-    source: source,
-    time: new Date(),
-    siret: Math.floor(Math.random() * 90000000000000 + 10000000000000).toString(),
-    tel: `0${Math.floor(Math.random()*9)+1} ${Math.floor(Math.random()*90+10)} ${Math.floor(Math.random()*90+10)} ${Math.floor(Math.random()*90+10)} ${Math.floor(Math.random()*90+10)}`,
-    score: hasSite ? 'cold' : (Math.random() > 0.5 ? 'hot' : 'warm'),
-    isNew: true,
-  };
-}
 
 function addLead(lead) {
   leads.unshift(lead);
@@ -1035,6 +1049,7 @@ function renderLeads() {
       </td>
       <td>${statusBadge}</td>
       <td>${sourceTag}</td>
+      <td><span class="statut-pill pill-${lead.statut || 'nouveau'}">${STATUT_LABELS[lead.statut] || 'Nouveau'}</span></td>
       <td class="time-label">${formatTime(lead.time)}</td>
       <td>
         <button class="action-btn ${lead.siteStatus === 'no-site' ? 'primary' : ''}" onclick="event.stopPropagation(); prospectAction('${lead.id}')">
@@ -1055,54 +1070,111 @@ function renderLeads() {
 function selectLead(id) {
   selectedLead = leads.find(l => String(l.id) === String(id));
   if (!selectedLead) return;
+  const l = selectedLead;
 
-  const scoreClass = selectedLead.score === 'hot' ? 'score-hot' : selectedLead.score === 'warm' ? 'score-warm' : 'score-cold';
-  const scoreLabel = selectedLead.score === 'hot' ? '🔥' : selectedLead.score === 'warm' ? '⚡' : '❄';
+  const site = l.siteStatus === 'no-site'
+    ? '<span style="color:#f87171;font-weight:600">Aucun site détecté ✕</span>'
+    : l.siteStatus === 'checking'
+    ? '<span style="color:#fbbf24">Vérification en cours…</span>'
+    : l.siteUrl
+    ? `<a href="${l.siteUrl}" target="_blank" rel="noopener" style="color:#34d399">${l.siteUrl}</a>`
+    : '<span style="color:var(--grey)">Possède un site web</span>';
+
+  const statutBtns = STATUTS.map(st =>
+    `<button class="statut-btn ${l.statut === st ? 'on' : ''}" data-s="${st}"
+       onclick="setStatut('${l.id}', '${st}')">${STATUT_LABELS[st]}</button>`
+  ).join('');
+
+  const annuaire = l.siren
+    ? `<div class="info-row"><span class="info-icon">🔎</span>
+         <a href="https://annuaire-entreprises.data.gouv.fr/entreprise/${l.siren}"
+            target="_blank" rel="noopener" style="color:#a78bfa">Fiche annuaire-entreprises</a>
+       </div>` : '';
 
   document.getElementById('prospect-detail').innerHTML = `
     <div class="prospect-card selected">
       <div class="prospect-header">
         <div>
-          <div class="prospect-name">${selectedLead.icon} ${selectedLead.nom}</div>
-          <div class="prospect-meta">${selectedLead.secteur} — ${selectedLead.ville}</div>
+          <div class="prospect-name">${l.icon} ${l.nom}</div>
+          <div class="prospect-meta">${l.secteur} — ${l.ville}</div>
         </div>
-        <div class="score-ring ${scoreClass}">${scoreLabel}</div>
       </div>
 
       <div class="prospect-info">
-        <div class="info-row"><span class="info-icon">🏢</span> SIRET : ${selectedLead.siret}</div>
-        <div class="info-row"><span class="info-icon">📍</span> ${selectedLead.ville}, France</div>
-        <div class="info-row"><span class="info-icon">📞</span> ${selectedLead.tel}</div>
-        <div class="info-row"><span class="info-icon">🏷</span> NAF : ${selectedLead.naf}</div>
-        <div class="info-row"><span class="info-icon">📡</span> Source : ${SOURCE_LABELS[selectedLead.source]}</div>
-        <div class="info-row"><span class="info-icon">🌐</span>
-          ${selectedLead.siteStatus === 'no-site'
-            ? '<span style="color:#f87171;font-weight:600">Aucun site détecté ✕</span>'
-            : selectedLead.siteStatus === 'checking'
-            ? '<span style="color:#fbbf24">Vérification en cours...</span>'
-            : '<span style="color:var(--grey)">Possède un site web</span>'}
-        </div>
-        <div class="info-row"><span class="info-icon">🕐</span> Reçu ${formatTime(selectedLead.time)}</div>
+        ${l.adresse ? `<div class="info-row"><span class="info-icon">📍</span> ${l.adresse}</div>` : ''}
+        <div class="info-row"><span class="info-icon">🏙</span> ${l.codePostal} ${l.ville}</div>
+        <div class="info-row"><span class="info-icon">🏢</span> SIRET : ${l.siret || '—'}</div>
+        <div class="info-row"><span class="info-icon">🏷</span> NAF : ${l.naf || '—'}</div>
+        <div class="info-row"><span class="info-icon">📅</span> Créée le ${l.dateCreation || '—'}</div>
+        <div class="info-row"><span class="info-icon">📡</span> Source : ${SOURCE_LABELS[l.source] || l.source}</div>
+        <div class="info-row"><span class="info-icon">🌐</span> ${site}</div>
+        ${annuaire}
       </div>
 
-      <div class="prospect-actions">
-        <button class="btn-sm primary" onclick="showToast('📞 Ouverture du script d\\'appel...', 'success')">📞 Appeler</button>
-        <button class="btn-sm secondary" onclick="showToast('✉️ Email en cours de rédaction...', 'info')">✉️ Email</button>
-      </div>
-    </div>
+      <div class="crm-label">Statut</div>
+      <div class="statut-row">${statutBtns}</div>
 
-    <div style="font-size:11px;color:var(--grey);margin-top:8px;text-align:center">
-      Données issues de ${SOURCE_LABELS[selectedLead.source]}
+      <div class="crm-label">Relancer le</div>
+      <input type="date" class="crm-input" id="crm-relance"
+             value="${l.relanceLe || ''}" onchange="saveCRM('${l.id}')">
+
+      <div class="crm-label">Notes</div>
+      <textarea class="crm-notes" id="crm-notes" placeholder="Compte-rendu d'appel, contact, objections…"
+                onblur="saveCRM('${l.id}')">${(l.notes || '').replace(/</g, '&lt;')}</textarea>
     </div>
   `;
 }
 
-function prospectAction(id) {
-  const lead = leads.find(l => String(l.id) === String(id));
-  if (lead) {
-    selectLead(id);
-    showToast(`📞 Prêt à appeler ${lead.nom}`, 'success');
+// ═══════════════════════════════════════
+// MISES À JOUR CRM (persistées en base)
+// ═══════════════════════════════════════
+
+async function patchLead(id, champs) {
+  try {
+    const r = await fetch(`/api/leads/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(champs),
+    });
+    if (r.status === 401) { location.href = '/login'; return null; }
+    if (!r.ok) throw new Error(await r.text());
+    return await r.json();
+  } catch (e) {
+    showToast('❌ Enregistrement impossible', 'error');
+    console.error('[CRM]', e);
+    return null;
   }
+}
+
+async function logout() {
+  await fetch('/api/logout', { method: 'POST' });
+  location.href = '/login';
+}
+
+// Affiche qui est connecté, et renvoie au login si la session a expiré.
+fetch('/api/me')
+  .then(r => r.ok ? r.json() : Promise.reject(r.status))
+  .then(d => { document.getElementById('user-badge').textContent = '👤 ' + d.login; })
+  .catch(() => { location.href = '/login'; });
+
+async function setStatut(id, statut) {
+  const maj = await patchLead(id, { statut });
+  if (maj) showToast(`✓ ${STATUT_LABELS[statut]}`, 'success');
+}
+
+async function saveCRM(id) {
+  const notes = document.getElementById('crm-notes');
+  const relance = document.getElementById('crm-relance');
+  const champs = {};
+  if (notes) champs.notes = notes.value;
+  if (relance && relance.value) champs.relance_le = relance.value;
+  if (!Object.keys(champs).length) return;
+  const maj = await patchLead(id, champs);
+  if (maj) showToast('✓ Enregistré', 'success');
+}
+
+function prospectAction(id) {
+  selectLead(id);
 }
 
 // ═══════════════════════════════════════
@@ -1169,14 +1241,39 @@ function filterSource(source) {
   applyFilters();
 }
 
+// Préfixes de code postal par région, pour le filtre géographique.
+const REGIONS = {
+  'idf': ['75', '77', '78', '91', '92', '93', '94', '95'],
+  'aura': ['01', '03', '07', '15', '26', '38', '42', '43', '63', '69', '73', '74'],
+  'paca': ['04', '05', '06', '13', '83', '84'],
+  'occitanie': ['09', '11', '12', '30', '31', '32', '34', '46', '48', '65', '66', '81', '82'],
+  'bretagne': ['22', '29', '35', '56'],
+  'nouvelle-aquitaine': ['16', '17', '19', '23', '24', '33', '40', '47', '64', '79', '86', '87'],
+};
+
 function applyFilters() {
   const sector = document.getElementById('filter-sector').value;
   const region = document.getElementById('filter-region').value;
+  const statut = document.getElementById('filter-statut').value;
+  const recherche = (window.currentSearch || '').toLowerCase();
 
   filteredLeads = leads.filter(l => {
     if (currentFilter.source !== 'all' && l.source !== currentFilter.source) return false;
     if (sector && !l.secteur.toLowerCase().includes(sector)) return false;
-    if (currentFilter.nosite && l.siteStatus !== 'no-site') return false;
+    if (statut && (l.statut || 'nouveau') !== statut) return false;
+
+    if (region) {
+      const dept = (l.codePostal || '').slice(0, 2);
+      if (!(REGIONS[region] || []).includes(dept)) return false;
+    }
+
+    // Un lead encore en vérification reste visible : sinon le tableau serait
+    // vide tant que la détection de site n'est pas terminée.
+    if (currentFilter.nosite && l.siteStatus !== 'no-site' && l.siteStatus !== 'checking') {
+      return false;
+    }
+
+    if (recherche && !(`${l.nom} ${l.ville}`.toLowerCase().includes(recherche))) return false;
     return true;
   });
 
@@ -1191,17 +1288,8 @@ function toggleFilter(key) {
 }
 
 function searchLeads(query) {
-  if (!query) {
-    filteredLeads = [...leads];
-  } else {
-    const q = query.toLowerCase();
-    filteredLeads = leads.filter(l =>
-      l.nom.toLowerCase().includes(q) ||
-      l.ville.toLowerCase().includes(q) ||
-      l.secteur.toLowerCase().includes(q)
-    );
-  }
-  renderLeads();
+  window.currentSearch = query || '';
+  applyFilters();
 }
 
 // ═══════════════════════════════════════
@@ -1266,120 +1354,131 @@ function showToast(msg, type = 'info') {
   setTimeout(() => toast.remove(), 3500);
 }
 
-// ═══════════════════════════════════════
-// SIMULATION ARRIVÉE DE LEADS
-// ═══════════════════════════════════════
 
-function startSimulation() {
-  // 5 leads initiaux
-  for (let i = 0; i < 5; i++) {
-    setTimeout(() => addLead(generateLead()), i * 400);
-  }
-
-  // Nouveau lead toutes les 4-8 secondes
-  function scheduleNext() {
-    const delay = 4000 + Math.random() * 4000;
-    setTimeout(() => {
-      addLead(generateLead());
-      scheduleNext();
-    }, delay);
-  }
-
-  setTimeout(scheduleNext, 3000);
-}
-
-// Init graphique
+// Init graphique — les leads arrivent uniquement par WebSocket.
 updateChart();
-startSimulation();
-showToast('🚀 Radar Leads connecté — 4 sources actives', 'success');
 </script>
-</body>
-</html>
+
 <script>
 // ═══════════════════════════════════════
-// CONNEXION WEBSOCKET RÉELLE
-// Remplace la simulation par les vraies données
+// CONNEXION WEBSOCKET
+// Unique source de leads : plus aucune donnée simulée côté client.
 // ═══════════════════════════════════════
 (function() {
-  // Arrêter la simulation existante si elle tourne
-  const WS_URL = `ws://${window.location.host}/ws`;
-  
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const WS_URL = `${proto}//${window.location.host}/ws`;
+
+  // Conversion format API (snake_case) → format interface (camelCase).
+  function toUI(lead, isNew) {
+    return {
+      id: lead.id,
+      nom: lead.nom,
+      ville: lead.ville || '',
+      codePostal: lead.code_postal || '',
+      adresse: lead.adresse || '',
+      naf: lead.naf || '',
+      secteur: lead.secteur || 'Commerce',
+      icon: lead.icon || '🏪',
+      siret: lead.siret || '',
+      siren: lead.siren || '',
+      dateCreation: lead.date_creation || '',
+      siteStatus: lead.site_status || 'checking',
+      hasSite: lead.has_site,
+      siteUrl: lead.site_url || '',
+      source: lead.source,
+      statut: lead.statut || 'nouveau',
+      notes: lead.notes || '',
+      relanceLe: lead.relance_le || '',
+      time: new Date(lead.time),
+      score: lead.site_status === 'no-site' ? 'hot' : 'cold',
+      isNew: !!isNew,
+    };
+  }
+
+  function majStats(stats) {
+    if (!stats) return;
+    document.getElementById('stat-total').textContent = stats.total;
+    document.getElementById('stat-nosite').textContent = stats.no_site;
+    document.getElementById('stat-today').textContent = stats.today;
+    document.getElementById('stat-rate').textContent = stats.rate + '%';
+    if (stats.sources) {
+      SOURCES.forEach(src => {
+        const el = document.getElementById('count-' + src);
+        if (el) el.textContent = stats.sources[src] || 0;
+      });
+      document.getElementById('count-all').textContent =
+        Object.values(stats.sources).reduce((a, b) => a + b, 0);
+    }
+  }
+
+  // Remplace un lead déjà connu, sinon l'ajoute en tête.
+  function upsert(lead, isNew) {
+    const ui = toUI(lead, isNew);
+    const i = leads.findIndex(l => String(l.id) === String(ui.id));
+    if (i >= 0) {
+      ui.isNew = leads[i].isNew;
+      leads[i] = ui;
+    } else {
+      leads.unshift(ui);
+    }
+    return ui;
+  }
+
   function connectWS() {
     const ws = new WebSocket(WS_URL);
-    
+
     ws.onopen = () => {
       console.log('[WS] Connecté au radar');
       showToast('🚀 Radar connecté — données en direct', 'success');
     };
-    
+
     ws.onmessage = (event) => {
       const msg = JSON.parse(event.data);
-      
+      majStats(msg.stats);
+
       if (msg.type === 'history' || msg.type === 'new_leads') {
-        // Mise à jour stats
-        if (msg.stats) {
-          document.getElementById('stat-total').textContent = msg.stats.total;
-          document.getElementById('stat-nosite').textContent = msg.stats.no_site;
-          document.getElementById('stat-today').textContent = msg.stats.today;
-          document.getElementById('stat-rate').textContent = msg.stats.rate + '%';
-          if (msg.stats.sources) {
-            document.getElementById('count-insee').textContent = msg.stats.sources.insee || 0;
-            document.getElementById('count-bodacc').textContent = msg.stats.sources.bodacc || 0;
-            document.getElementById('count-gouv').textContent = msg.stats.sources.gouv || 0;
-            const total = Object.values(msg.stats.sources).reduce((a,b) => a+b, 0);
-            document.getElementById('count-all').textContent = total;
-          }
+        (msg.leads || []).forEach(l => upsert(l, msg.type === 'new_leads'));
+        if (leads.length > 500) leads.splice(500);
+        applyFilters();
+
+        if (msg.type === 'new_leads' && (msg.leads || []).length) {
+          showToast(`📡 ${msg.leads.length} nouveau${msg.leads.length > 1 ? 'x' : ''} lead${msg.leads.length > 1 ? 's' : ''}`, 'info');
         }
-        
-        // Ajout des nouveaux leads
-        if (msg.leads && msg.leads.length > 0) {
-          msg.leads.forEach(lead => {
-            // Conversion format API → format interface
-            const formatted = {
-              id: lead.id || Date.now(),
-              nom: lead.nom,
-              ville: lead.ville,
-              naf: lead.naf || '',
-              secteur: lead.secteur || 'Commerce',
-              icon: lead.icon || '🏪',
-              siret: lead.siret || '',
-              tel: lead.tel || 'Non renseigné',
-              siteStatus: lead.site_status || 'checking',
-              hasSite: lead.has_site,
-              source: lead.source,
-              time: new Date(lead.time),
-              score: lead.site_status === 'no-site' ? 'hot' : 'cold',
-              isNew: msg.type === 'new_leads',
-            };
-            leads.unshift(formatted);
-          });
-          
-          if (leads.length > 500) leads.splice(500);
-          applyFilters();
+      }
+
+      // Second temps : les sites ont été vérifiés pour ce lot.
+      else if (msg.type === 'site_updates') {
+        (msg.leads || []).forEach(l => upsert(l, false));
+        applyFilters();
+        const sansSite = (msg.leads || []).filter(l => l.site_status === 'no-site').length;
+        if (sansSite) {
+          showToast(`🎯 ${sansSite} lead${sansSite > 1 ? 's' : ''} sans site !`, 'success');
         }
-        
-        if (msg.type === 'new_leads' && msg.leads.length > 0) {
-          const noSite = msg.leads.filter(l => l.site_status === 'no-site');
-          if (noSite.length > 0) {
-            showToast(`🎯 ${noSite.length} nouveau${noSite.length > 1 ? 'x' : ''} lead${noSite.length > 1 ? 's' : ''} sans site !`, 'info');
-          }
+      }
+
+      // Un statut/note a changé (potentiellement depuis un autre onglet).
+      else if (msg.type === 'lead_updated' && msg.lead) {
+        upsert(msg.lead, false);
+        applyFilters();
+        if (selectedLead && String(selectedLead.id) === String(msg.lead.id)) {
+          const actif = document.activeElement;
+          const enSaisie = actif && (actif.id === 'crm-notes' || actif.id === 'crm-relance');
+          if (!enSaisie) selectLead(msg.lead.id);  // ne pas voler le focus
         }
       }
     };
-    
-    ws.onclose = () => {
+
+    ws.onclose = (e) => {
+      if (e.code === 1008) { location.href = '/login'; return; }
       console.log('[WS] Déconnecté — reconnexion dans 5s');
       setTimeout(connectWS, 5000);
     };
-    
-    ws.onerror = (err) => {
-      console.log('[WS] Erreur connexion — mode simulation actif');
-    };
+
+    ws.onerror = () => console.error('[WS] Erreur de connexion au radar');
   }
-  
-  // Tenter la connexion WS après chargement
-  window.addEventListener('load', () => {
-    setTimeout(connectWS, 1000);
-  });
+
+  window.addEventListener('load', () => setTimeout(connectWS, 300));
 })();
 </script>
+</body>
+</html>
