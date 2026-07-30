@@ -69,7 +69,11 @@ Tout est surchargeable via `.env` (voir `.env.example`) :
 | `MAX_LEADS_HISTORY` | `1000` | Historique max renvoyé |
 | `SITE_CHECK_CONCURRENCY` | `25` | Vérifications de site en parallèle |
 | `ENABLE_GOUV` | `false` | Active le collecteur data.gouv.fr |
-| `DB_PATH` | `radar.db` | Fichier SQLite |
+| `DB_PATH` | `radar.db` | Fichier SQLite (ignoré si `DATABASE_URL` est défini) |
+| `DATABASE_URL` | SQLite local | Postgres en production — injecté par Railway |
+| `SECRET_KEY` | aléatoire | **Obligatoire en prod** — signe les sessions |
+| `COOKIE_SECURE` | `false` | `true` dès que le site est en HTTPS |
+| `CORS_ORIGINS` | vide | Origines autorisées, séparées par des virgules |
 
 Les codes NAF ciblés se règlent dans `CODES_NAF_CIBLES` (`config.py`).
 
@@ -95,3 +99,46 @@ agensyd-radar/
 ├── index.html         # Interface
 └── requirements.txt
 ```
+
+## Comptes équipe
+
+```bash
+.venv/bin/python manage_users.py list
+.venv/bin/python manage_users.py add <login>      # mot de passe saisi masqué
+.venv/bin/python manage_users.py passwd <login>
+.venv/bin/python manage_users.py remove <login>
+```
+
+Les mots de passe sont hachés en scrypt dans `users.json` (non commité). La
+session tient dans un cookie signé HMAC plutôt qu'un en-tête `Authorization` :
+c'est le seul moyen d'authentifier le handshake WebSocket depuis un navigateur.
+
+## Déploiement Railway
+
+Le même code tourne sur SQLite en local et sur Postgres en production —
+c'est `DATABASE_URL` qui décide.
+
+1. Crée un projet Railway depuis ce dépôt, puis ajoute un service **Postgres**.
+   Railway injecte `DATABASE_URL` automatiquement.
+2. Renseigne les variables d'environnement du service web :
+
+   | Variable | Valeur |
+   |---|---|
+   | `INSEE_API_KEY` | ta clé du portail INSEE |
+   | `SECRET_KEY` | `python -c "import secrets; print(secrets.token_urlsafe(32))"` |
+   | `COOKIE_SECURE` | `true` |
+
+3. Migre les données locales (optionnel) :
+
+   ```bash
+   DATABASE_URL="postgresql://..." .venv/bin/python migrate_to_postgres.py
+   ```
+
+4. Crée les comptes sur le serveur — `users.json` n'est pas commité :
+
+   ```bash
+   railway run .venv/bin/python manage_users.py add <login>
+   ```
+
+⚠️ Sans `SECRET_KEY` fixe, une clé aléatoire est tirée à chaque démarrage et
+toute l'équipe est déconnectée à chaque redéploiement.

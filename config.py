@@ -48,7 +48,10 @@ POLL_INTERVAL_SECONDS = int(os.getenv("POLL_INTERVAL_SECONDS", "300"))
 MAX_LEADS_HISTORY = int(os.getenv("MAX_LEADS_HISTORY", "1000"))
 
 # ── BASE DE DONNÉES ──
+# Railway injecte DATABASE_URL automatiquement quand un Postgres est rattaché.
+# En local, SQLite par défaut : aucun serveur à installer pour développer.
 DB_PATH = os.getenv("DB_PATH", "radar.db")
+DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{DB_PATH}")
 
 # ── AUTHENTIFICATION ──
 # Sans SECRET_KEY fixe, une clé aléatoire est tirée au démarrage : l'app

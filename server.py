@@ -42,6 +42,9 @@ async def lifespan(app: FastAPI):
     tache = asyncio.create_task(radar_loop())
     yield
     tache.cancel()
+    # Sans dispose(), les connexions Postgres restent ouvertes côté serveur
+    # à chaque redéploiement et finissent par saturer le pool.
+    await db.close()
 
 
 app = FastAPI(title="AgenSyd Radar Leads", lifespan=lifespan)
