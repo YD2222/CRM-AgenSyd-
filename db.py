@@ -192,13 +192,20 @@ async def insert_new(nouveaux: list[dict]) -> list[dict]:
     lignes = [{c: lead.get(c) for c in COLUMNS} for lead in par_cle.values()]
     insert = pg_insert if est_postgres() else sqlite_insert
 
+    # Postgres plafonne à 32 767 paramètres par requête : au-delà, l'insertion
+    # échoue en bloc (un cycle de 3 000 leads × 17 colonnes dépasse largement).
+    # On découpe donc en paquets calibrés sur le nombre de colonnes.
+    par_paquet = max(1, 30000 // len(COLUMNS))
+
+    ajoutes = set()
     async with _session() as session:
-        resultat = await session.execute(
-            insert(leads).values(lignes)
-            .on_conflict_do_nothing(index_elements=["id"])
-            .returning(leads.c.id)
-        )
-        ajoutes = {r[0] for r in resultat}
+        for debut in range(0, len(lignes), par_paquet):
+            resultat = await session.execute(
+                insert(leads).values(lignes[debut:debut + par_paquet])
+                .on_conflict_do_nothing(index_elements=["id"])
+                .returning(leads.c.id)
+            )
+            ajoutes.update(r[0] for r in resultat)
         await session.commit()
 
     return [lead for cle, lead in par_cle.items() if cle in ajoutes]
